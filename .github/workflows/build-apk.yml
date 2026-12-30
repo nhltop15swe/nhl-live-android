@@ -1,0 +1,53 @@
+name: Bygg APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hämta källkod
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Gör Gradle körbar
+        run: chmod +x ./gradlew
+
+      - name: Bygg debug-APK och kör enhetstester
+        run: ./gradlew assembleDebug test --stacktrace
+
+      - name: Namnge APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk nhl-live.apk
+
+      - name: Ladda upp APK som artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhl-live-apk
+          path: nhl-live.apk
+          if-no-files-found: error
+
+      - name: Bifoga APK till GitHub Release
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: NHL Live APK ${{ github.run_number }}
+          files: nhl-live.apk
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
